@@ -1,0 +1,28 @@
+%% 工地進度甘特圖與里程碑視覺化 — Mermaid 語法範本
+%% 依本機安裝之 mermaid-diagrams Skill 規範撰寫
+gantt
+    title 信義商辦大樓新建工程 — 施工進度甘特圖
+    dateFormat YYYY-MM-DD
+    axisFormat %m/%d
+    todayMarker stroke-width:2px,stroke:#bf4520,opacity:0.85
+
+    section 前期準備
+    整地放樣 (大安綜合營造) :done, item1, 2026-10-05, 14d
+    ★ 開工動土典禮 (業主與監造團隊) :done, milestone, item2, 2026-10-19, 0d
+
+    section 基礎工程
+    連續壁與擋土支撐 (宏基大地基礎工程) :done, item3, 2026-10-20, 22d
+    基礎開挖 (宏基大地基礎工程) :crit, active, item4, 2026-11-11, 24d
+
+    section 結構工程
+    地下室結構 (永固鋼構工程) :active, item5, 2026-12-03, 32d
+    地上主體鋼構吊裝 (永固鋼構工程) :active, item6, 2027-01-02, 28d
+    ★ 上樑典禮 (業主與監造團隊) :crit, milestone, item7, 2027-01-30, 0d
+
+    section 防水與裝修
+    屋頂防水 (頂尖防水科技) :crit, active, item8, 2027-01-25, 18d
+    外牆帷幕與室內裝修 (立鼎室內裝修) :active, item9, 2027-02-04, 26d
+
+    section 機電與驗收
+    機電消防系統測試 (華泰機電工程) :active, item10, 2027-02-18, 16d
+    ★ 竣工驗收 (業主與監造團隊) :crit, milestone, item11, 2027-03-08, 0d

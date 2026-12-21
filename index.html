@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工地進度甘特圖與里程碑視覺化系統 | Construction Gantt &amp; Milestone</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Mermaid.js CDN (套用 mermaid-diagrams Skill 語法渲染引擎) -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部專案導覽列 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="4" width="11" height="4" rx="1.5" fill="currentColor" opacity="0.9"/>
+            <rect x="6" y="10" width="13" height="4" rx="1.5" fill="#bf4520"/>
+            <rect x="4" y="16" width="8" height="4" rx="1.5" fill="currentColor" opacity="0.55"/>
+            <polygon points="19,15 22,18 19,21 16,18" fill="#d97706"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-eyebrow">
+            <span>SITE SCHEDULE CONTROL</span>
+            <span class="skill-pill" title="已套用本機部署之 mermaid-diagrams 與 diagram-design AI Skills">
+              ✦ AI Skills: mermaid-diagrams · diagram-design
+            </span>
+          </div>
+          <div class="project-title-row">
+            <h1 id="projectTitle" contenteditable="true" spellcheck="false" title="點擊可直接編輯專案名稱">
+              信義商辦大樓新建工程 — 施工進度甘特圖
+            </h1>
+            <span class="project-meta" id="projectDateRange">載入中...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost" id="btnExportSvg" title="下載目前甘特圖為 SVG 向量圖">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>匯出 SVG</span>
+        </button>
+        <button class="btn btn-ghost" id="btnExportJson" title="匯出工項 JSON 備份">
+          <span>匯出資料</span>
+        </button>
+        <button class="btn btn-ghost" id="btnResetDemo" title="還原預設示範工地資料">
+          <span>重置範例</span>
+        </button>
+        <button class="btn btn-icon" id="btnThemeToggle" title="切換淺色 / 深色模式" aria-label="切換深淺色主題">
+          <svg id="iconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="iconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <button class="btn btn-primary" id="btnAddTask">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>新增工項 / 里程碑</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 延遲工項紅燈警戒橫幅（有延遲項目時自動顯示） -->
+    <section class="alert-banner" id="delayAlertBanner" role="alert" hidden>
+      <div class="alert-banner-left">
+        <span class="beacon-dot beacon-lg" aria-hidden="true"></span>
+        <div>
+          <strong>進度異常紅燈警示：</strong>
+          <span id="delayAlertSummary">目前有工項已延遲，請立即檢視並追蹤負責廠商。</span>
+        </div>
+      </div>
+      <button class="btn btn-danger-outline btn-sm" id="btnFocusDelayed">立即篩選延遲工項</button>
+    </section>
+
+    <!-- KPI 統計儀表板 -->
+    <section class="kpi-grid" aria-label="工程進度摘要">
+      <div class="kpi-card" data-filter-jump="all">
+        <div class="kpi-label">總工程項目</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="kpiTotal">0</span>
+          <span class="kpi-sub" id="kpiTotalSub">含 0 個里程碑</span>
+        </div>
+        <div class="kpi-progress-track">
+          <div class="kpi-progress-fill" id="kpiOverallBar" style="width:0%"></div>
+        </div>
+        <div class="kpi-footnote">整體加權進度 <strong id="kpiOverallPct">0%</strong></div>
+      </div>
+
+      <div class="kpi-card kpi-in-progress" data-filter-jump="in_progress">
+        <div class="kpi-label"><span class="status-dot dot-progress"></span>進行中</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="kpiInProgress">0</span>
+          <span class="kpi-unit">項</span>
+        </div>
+        <div class="kpi-footnote">依排程持續施作中</div>
+      </div>
+
+      <div class="kpi-card kpi-delayed" data-filter-jump="delayed">
+        <div class="kpi-label"><span class="beacon-dot"></span>已延遲（紅燈警示）</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="kpiDelayed">0</span>
+          <span class="kpi-unit">項</span>
+        </div>
+        <div class="kpi-footnote" id="kpiDelayedSub">需優先召開趕工會議</div>
+      </div>
+
+      <div class="kpi-card kpi-completed" data-filter-jump="completed">
+        <div class="kpi-label"><span class="status-dot dot-completed"></span>已完成</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="kpiCompleted">0</span>
+          <span class="kpi-unit">項</span>
+        </div>
+        <div class="kpi-footnote">已通過現場查驗</div>
+      </div>
+
+      <div class="kpi-card kpi-milestone" data-filter-jump="milestone">
+        <div class="kpi-label"><span class="milestone-icon-inline">◆</span>關鍵里程碑</div>
+        <div class="kpi-value-row">
+          <span class="kpi-value" id="kpiMilestones">0</span>
+          <span class="kpi-unit">個</span>
+        </div>
+        <div class="kpi-footnote" id="kpiNextMilestone">下個節點：—</div>
+      </div>
+    </section>
+
+    <!-- 篩選、搜尋與視圖控制列 -->
+    <section class="control-bar" aria-label="篩選與檢視控制">
+      <div class="filter-pills" role="tablist" aria-label="進度狀態篩選">
+        <button class="pill active" data-status="all" role="tab" aria-selected="true">
+          全部 <span class="pill-count" id="countAll">0</span>
+        </button>
+        <button class="pill" data-status="in_progress" role="tab" aria-selected="false">
+          <span class="status-dot dot-progress"></span>進行中 <span class="pill-count" id="countInProgress">0</span>
+        </button>
+        <button class="pill pill-delayed" data-status="delayed" role="tab" aria-selected="false">
+          <span class="beacon-dot"></span>已延遲 <span class="pill-count" id="countDelayed">0</span>
+        </button>
+        <button class="pill" data-status="completed" role="tab" aria-selected="false">
+          <span class="status-dot dot-completed"></span>已完成 <span class="pill-count" id="countCompleted">0</span>
+        </button>
+        <button class="pill pill-milestone" data-status="milestone" role="tab" aria-selected="false">
+          <span class="milestone-icon-inline">◆</span>里程碑 <span class="pill-count" id="countMilestone">0</span>
+        </button>
+      </div>
+
+      <div class="control-right">
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="search" id="searchInput" placeholder="搜尋工項名稱、廠商或階段..." />
+        </div>
+
+        <div class="segmented" aria-label="時間尺度">
+          <button class="seg-btn" data-zoom="compact">緊湊</button>
+          <button class="seg-btn active" data-zoom="normal">標準</button>
+          <button class="seg-btn" data-zoom="wide">展開</button>
+        </div>
+
+        <div class="segmented" aria-label="視覺化檢視模式">
+          <button class="seg-btn active" data-view="interactive">互動甘特圖</button>
+          <button class="seg-btn" data-view="mermaid">Mermaid 引擎</button>
+          <button class="seg-btn" data-view="both">雙引擎對照</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 主視覺區 1：互動式工程甘特圖（套用 diagram-design 甘特圖版面與高對比色票） -->
+    <section class="panel" id="interactiveGanttPanel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">視覺化時間軸甘特圖與工程里程碑</h2>
+          <p class="panel-subtitle">點擊任意甘特條或里程碑菱形標記即可快速修改；虛線為今日進度基準線（<span id="todayLabel"></span>）</p>
+        </div>
+        <div class="legend" aria-label="圖例">
+          <span class="legend-item"><i class="swatch swatch-progress"></i>進行中</span>
+          <span class="legend-item"><i class="swatch swatch-delayed"></i>已延遲（紅燈警示）</span>
+          <span class="legend-item"><i class="swatch swatch-completed"></i>已完成</span>
+          <span class="legend-item"><i class="swatch-diamond">◆</i>工程里程碑</span>
+          <span class="legend-item"><i class="swatch-today"></i>今日基準線</span>
+        </div>
+      </div>
+
+      <div class="gantt-viewport" id="ganttViewport">
+        <div class="gantt-svg-host" id="ganttSvgHost"></div>
+        <div class="empty-state" id="ganttEmptyState" hidden>
+          <p>找不到符合目前篩選條件的工程項目。</p>
+          <button class="btn btn-ghost btn-sm" id="btnClearFilters">清除篩選條件</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 主視覺區 2：Mermaid 甘特圖引擎（套用 mermaid-diagrams Skill 語法） -->
+    <section class="panel" id="mermaidGanttPanel" hidden>
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Mermaid 甘特圖渲染器（mermaid-diagrams Skill）</h2>
+          <p class="panel-subtitle">依據目前篩選的工項與里程碑自動編譯標準 Mermaid <code>gantt</code> 語法並即時渲染</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost btn-sm" id="btnCopyMermaid">複製 .mmd 語法</button>
+          <button class="btn btn-ghost btn-sm" id="btnDownloadMermaid">下載 schedule.mmd</button>
+        </div>
+      </div>
+      <div class="mermaid-render-wrap">
+        <div id="mermaidRenderTarget" class="mermaid-output"></div>
+      </div>
+      <details class="code-drawer">
+        <summary>檢視自動產生的 Mermaid <code>gantt</code> 原始語法</summary>
+        <pre id="mermaidCodePreview"></pre>
+      </details>
+    </section>
+
+    <!-- 工程作業項目管理清單 -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">工程作業項目與廠商管理清單</h2>
+          <p class="panel-subtitle">可直接切換工項狀態、點選「編輯」調整日期與工期，或新增自訂工項與重要里程碑</p>
+        </div>
+        <div class="panel-actions">
+          <label class="file-upload-btn btn btn-ghost btn-sm">
+            匯入 JSON
+            <input type="file" id="inputImportJson" accept=".json" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="task-table">
+          <thead>
+            <tr>
+              <th style="width:76px">類型</th>
+              <th>工程階段</th>
+              <th>工程項目 / 里程碑名稱</th>
+              <th>負責廠商</th>
+              <th>開始日期</th>
+              <th>結束日期</th>
+              <th style="width:82px">工期</th>
+              <th style="width:155px">進度狀態</th>
+              <th style="width:120px">完成率</th>
+              <th style="width:118px;text-align:right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="taskTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      <span>單元 9 — 工地進度甘特圖與里程碑視覺化 App</span>
+      <span>資料自動儲存於瀏覽器本機（LocalStorage）· 支援 Mermaid 語法與 SVG 向量圖匯出</span>
+    </footer>
+  </div>
+
+  <!-- 浮動 Tooltip -->
+  <div class="gantt-tooltip" id="ganttTooltip" hidden></div>
+
+  <!-- 新增 / 編輯工項 Modal -->
+  <div class="modal-backdrop" id="taskModalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">新增工程項目</h3>
+        <button class="btn-close" id="btnCloseModal" aria-label="關閉視窗">&times;</button>
+      </div>
+      <form id="taskForm" class="modal-body">
+        <input type="hidden" id="fieldId" />
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="fieldType">項目類型</label>
+            <select id="fieldType" required>
+              <option value="task">一般工程作業項目</option>
+              <option value="milestone">重要工程里程碑（Milestone）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fieldPhase">工程階段</label>
+            <select id="fieldPhase" required>
+              <option value="前期準備">前期準備</option>
+              <option value="基礎工程">基礎工程</option>
+              <option value="結構工程">結構工程</option>
+              <option value="防水與裝修">防水與裝修</option>
+              <option value="機電與驗收">機電與驗收</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldName">工程項目 / 里程碑名稱 <span class="req">*</span></label>
+          <input type="text" id="fieldName" placeholder="例如：整地放樣、基礎開挖、上樑典禮、竣工驗收" required />
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="fieldStart">開始日期 <span class="req">*</span></label>
+            <input type="date" id="fieldStart" required />
+          </div>
+          <div class="form-group" id="durationGroup">
+            <label for="fieldDuration">工期天數（天） <span class="req">*</span></label>
+            <input type="number" id="fieldDuration" min="1" max="365" value="10" required />
+          </div>
+          <div class="form-group">
+            <label>推算完成日</label>
+            <div class="computed-date" id="computedEndDate">—</div>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="fieldVendor">負責廠商 <span class="req">*</span></label>
+            <input type="text" id="fieldVendor" list="vendorSuggestions" placeholder="例如：大安營造、宏基基礎工程" required />
+            <datalist id="vendorSuggestions">
+              <option value="大安綜合營造"></option>
+              <option value="宏基大地基礎工程"></option>
+              <option value="永固鋼構工程"></option>
+              <option value="頂尖防水科技"></option>
+              <option value="華泰機電工程"></option>
+              <option value="立鼎室內裝修"></option>
+              <option value="業主與監造團隊"></option>
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label for="fieldStatus">進度狀態 <span class="req">*</span></label>
+            <select id="fieldStatus" required>
+              <option value="in_progress">進行中</option>
+              <option value="delayed">已延遲（亮紅燈警示）</option>
+              <option value="completed">已完成</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" id="progressGroup">
+          <label for="fieldProgress">
+            實際完成進度：<strong id="progressLabel">50%</strong>
+          </label>
+          <input type="range" id="fieldProgress" min="0" max="100" step="5" value="50" />
+        </div>
+
+        <div class="form-group">
+          <label for="fieldNote">施工備註 / 延遲原因說明</label>
+          <textarea id="fieldNote" rows="2" placeholder="可填寫現場檢驗紀錄、氣候影響或趕工對策..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger-outline" id="btnDeleteInModal" hidden>刪除此項目</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" id="btnCancelModal">取消</button>
+            <button type="submit" class="btn btn-primary" id="btnSaveTask">儲存工項</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
